@@ -4,7 +4,7 @@
 //  Il garde une copie des fichiers de l'app pour qu'elle s'ouvre
 //  même sans réseau.
 // ============================================================
-const CACHE = 'app-but-gea-v1'; // change ce nom pour forcer une remise à zéro du cache
+const CACHE = 'app-but-gea-v2'; // change ce nom pour forcer une remise à zéro du cache
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 // 1) Installation : on range les fichiers de base dans le cache
@@ -12,11 +12,12 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 
-// 2) Activation : on supprime les anciens caches
+// 2) Activation : on supprime NOS anciens caches seulement (« app-but-gea-… »).
+//    Une autre app du même site (l'app R&T) a ses propres caches : on n'y touche pas.
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('app-but-gea-') && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

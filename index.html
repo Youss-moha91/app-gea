@@ -168,22 +168,25 @@ nav a.on{box-shadow:inset 0 3px 0 var(--gold)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 {
-/* ---------- Stockage (localStorage, avec repli en mémoire) ---------- */
+/* ---------- Stockage (localStorage, avec repli en mémoire) ----------
+   Préfixe « gea_ » : l'app R&T est sur le même site (xxx.github.io) et utilise « but_ ».
+   Un navigateur partage le localStorage entre toutes les pages d'un même site : sans préfixe
+   différent, les deux apps liraient et effaceraient les données l'une de l'autre. */
 const mem={};
 const S={
-  get(k,d){try{const v=localStorage.getItem('but_'+k);return v?JSON.parse(v):(mem[k]??d)}catch(e){return mem[k]??d}},
-  raw(k,v){mem[k]=v;try{v===null?localStorage.removeItem('but_'+k):localStorage.setItem('but_'+k,JSON.stringify(v))}catch(e){}},
+  get(k,d){try{const v=localStorage.getItem('gea_'+k);return v?JSON.parse(v):(mem[k]??d)}catch(e){return mem[k]??d}},
+  raw(k,v){mem[k]=v;try{v===null?localStorage.removeItem('gea_'+k):localStorage.setItem('gea_'+k,JSON.stringify(v))}catch(e){}},
   // set = raw + on note l'heure de modification pour la synchro
   set(k,v){S.raw(k,v);if(SYNC_KEYS.includes(k)){S.raw('_mod',Date.now());schedulePush()}}
 };
 /* ---------- IndexedDB pour les PDF (trop lourds pour localStorage) ---------- */
 let dbP=null;
-const db=()=>dbP||(dbP=new Promise((ok,ko)=>{try{const r=indexedDB.open('butdb',1);r.onupgradeneeded=()=>r.result.createObjectStore('pdfs',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}catch(e){ko(e)}}));
+const db=()=>dbP||(dbP=new Promise((ok,ko)=>{try{const r=indexedDB.open('geadb',1);r.onupgradeneeded=()=>r.result.createObjectStore('pdfs',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}catch(e){ko(e)}}));
 const tx=async(mode,fn)=>{const d=await db();return new Promise((ok,ko)=>{const t=d.transaction('pdfs',mode);const r=fn(t.objectStore('pdfs'));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>ko(t.error)})};
 const memPdf=[];
 /* ---------- Supabase : connexion par code + synchronisation ---------- */
-const SB_URL='__URL_SUPABASE__';            // ← URL du NOUVEAU projet Supabase (Settings → API)
-const SB_KEY='__CLE_PUBLISHABLE__';          // ← sa clé « publishable » (sb_publishable_…)
+const SB_URL='https://tlyyblrevboymnsviaxc.supabase.co'; // projet Supabase de l'app GEA
+const SB_KEY='sb_publishable_AhWvS9m-LsK1nlQp5dDOCQ_Ad_iYVeX'; // clé publique (publishable) : elle peut être dans le code
 const SYNC_KEYS=['notes','devoirs','edt','cards','abs','absSeuil','pdfmeta','notifPrefs','trajet','profil','sessions','objectifs','annLu','quiz','ical']; // ce qui part dans le cloud (ical = ton lien d'emploi du temps)
 let sb=null,sbUser=null,syncMsg='',otpEmail='',pushT=null,syncing=false;
 const localDoc=()=>{const o={};for(const k of SYNC_KEYS){const v=S.get(k,null);if(v!==null)o[k]=v}return o};
@@ -225,7 +228,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 // Connexion par e-mail + mot de passe (aucun e-mail envoyé : "Confirm email" est désactivé dans Supabase)
 /* ---------- Connexion obligatoire + mots de passe ---------- */
 let recovery=false,oubli=false,isAdmin=null;
-const sessionLocale=()=>{try{return Object.keys(localStorage).some(k=>/^sb-.*-auth-token$/.test(k))}catch(e){return false}};
+const sessionLocale=()=>{try{const ref=(SB_URL.match(/^https:\/\/([^.]+)\./)||[])[1];return !!ref&&localStorage.getItem(`sb-${ref}-auth-token`)!==null}catch(e){return false}};
 const sbPret=()=>typeof window!=='undefined'&&!!window.supabase&&!SB_URL.startsWith('__');
 // Tant qu'on n'est pas connecté, on n'affiche que l'écran de connexion
 const doitSeConnecter=()=>sbPret()&&(recovery||(sb?!sbUser:!sessionLocale()));
@@ -458,8 +461,10 @@ const showUndo=msg=>{$('#undomsg').textContent=msg;const u=$('#undo');u.classLis
 let edtWeek='',loading=false;
 // L'app envoie le lien iCal de l'utilisateur au Worker, qui télécharge le fichier ADE
 // et renvoie TOUTE l'année découpée en semaines. On range chaque semaine sous la date de son lundi.
+let edtErr='';
 const loadEdt=async(force=false)=>{
-  const url=S.get('ical','');if(!url||!sb||!sbUser||loading)return;
+  const url=S.get('ical','');if(!url||loading)return;
+  if(!sb||!sbUser){edtErr=sb?'Connecte-toi pour charger ton emploi du temps':'L\'app n\'est pas reliée à Supabase (SB_URL / SB_KEY à remplir dans index.html)';if(force)toast(edtErr);render();return}
   loading=true;if(location.hash==='#edt')render();
   try{const {data:{session}}=await sb.auth.getSession();
     const r=await fetch(apiBase()+'/api/ical',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({url,force:!!force})});
@@ -467,8 +472,9 @@ const loadEdt=async(force=false)=>{
     const liste=d.semaines.map(w=>({num:w.lundi,lundi:w.lundi})),all={};
     for(const w of d.semaines)all[w.lundi]={semaine:w.semaine,lundi:w.lundi,semaines:liste,cours:w.cours,maj:d.maj};
     if(S.get('ical','')===url){S.raw('edtf',all);S.raw('edtMaj',d.maj)}   // le lien n'a pas changé entre-temps
-    if(force)toast(`Emploi du temps à jour ✓ (${d.nb} cours)`)}
-  catch(e){if(force||!Object.keys(S.get('edtf',{})).length)toast('Emploi du temps indisponible : '+(e.message||e))}
+    edtErr=d.nb?'':'Le lien marche, mais il ne contient aucun cours : dans ADE, refais l\'export en choisissant une période qui couvre toute l\'année.';
+    if(force)toast(d.nb?`Emploi du temps à jour ✓ (${d.nb} cours)`:'Aucun cours dans ce lien')}
+  catch(e){edtErr='Emploi du temps indisponible : '+(e.message||e);if(force||!Object.keys(S.get('edtf',{})).length)toast(edtErr)}
   loading=false;render();
 };
 // Rafraîchit tout seul si les cours ont plus d'1 h (appelé après chaque synchro et au retour du réseau)
@@ -586,7 +592,7 @@ const icalCard=()=>{const u=S.get('ical',''),n=Object.values(S.get('edtf',{})).r
   return `<div class="card" style="margin-bottom:16px"><h2>Mon emploi du temps 📅</h2>
    <p class="m" style="color:var(--mute);margin:0 0 12px">Colle le lien d'export <b>iCal</b> de ton emploi du temps ADE (un lien qui commence par https:// ou webcal://). L'app l'utilise pour afficher tes cours et t'envoyer les rappels.</p>
    <form class="f" data-f="ical" style="grid-template-columns:1fr"><input name="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…" value="${esc(u)}" required><button>${u?'Mettre à jour le lien':'Enregistrer'}</button></form>
-   ${u?`<div class="row"><span class="t">${loading?'Chargement…':n+' cours chargés'}<div class="m">${maj?'mis à jour '+quand(maj):'pas encore chargé'}</div></span><button class="ghost" data-sync style="min-height:36px;padding:0 12px" aria-label="Recharger">↻</button><button class="ghost" data-unical style="min-height:36px;padding:0 12px;font-size:14px">Retirer</button></div>`:''}
+   ${u?`<div class="row"><span class="t">${loading?'Chargement…':n+' cours chargés'}<div class="m">${maj?'mis à jour '+quand(maj):'pas encore chargé'}</div>${edtErr?`<div class="m" style="color:var(--bad);margin-top:4px">⚠️ ${esc(edtErr)}</div>`:''}</span><button class="ghost" data-sync style="min-height:36px;padding:0 12px" aria-label="Recharger">↻</button><button class="ghost" data-unical style="min-height:36px;padding:0 12px;font-size:14px">Retirer</button></div>`:''}
    <p class="m" style="color:var(--mute);font-size:13px;margin:8px 0 0">🔐 Ce lien est personnel : il est rangé dans ton espace privé et seul toi le vois. Ne le partage pas.</p></div>`};
 
 /* ---------- Fiche d'un cours ---------- */
