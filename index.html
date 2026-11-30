@@ -410,6 +410,9 @@ const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearT
 const UES={G:'Moyenne générale'};
 // code interne, nom court, intitulé, coef, mots qui permettent de reconnaître la matière (titre ADE, module d'un devoir…)
 // L'ordre compte : la 1re matière qui correspond gagne (« Outils numériques de communication » avant « Communication »)
+// Numéro de séance venu d'ADE (calculé par le Worker) : « 4e sur 8 », « 1re sur 8 », « dernière »
+const ordinal=n=>n===1?'1re':n+'e';
+const seanceTxt=c=>c.seances>1?`${ordinal(c.seance)} sur ${c.seances}${c.seance===c.seances?' (dernière)':''}`:'';
 const nomCourt=c=>(MODS.find(x=>x[0]===c)||[,c])[1];   // « FISCA » → « Fiscalité » (pour l'affichage)
 const nomComplet=(k,l)=>k===l?l:k+' · '+l;   // « Compta · Comptabilité », mais « Fiscalité » tout court
 const MODS=[
@@ -539,7 +542,7 @@ const duree=m=>m<60?`${m} min`:`${Math.floor(m/60)}h${m%60?pad(m%60):''}`;
 const liveCard=()=>{
   const d=new Date(),today=isoDay(d),nm=d.getHours()*60+d.getMinutes(),cs=coursDu(today);
   const ci=cs.findIndex(c=>toMin(c.debut)<=nm&&nm<toMin(c.fin)),ni=cs.findIndex(c=>toMin(c.debut)>nm);
-  const info=c=>`<b style="font-size:17px">${esc(c.titre)}</b><div class="m" style="color:var(--mute);margin-top:2px">${esc([c.salle,c.prof,c.type].filter(Boolean).join(' · '))}</div>`;
+  const info=c=>`<b style="font-size:17px">${esc(c.titre)}</b><div class="m" style="color:var(--mute);margin-top:2px">${esc([c.salle,c.prof,c.type,c.seances>1?'séance '+c.seance+'/'+c.seances:''].filter(Boolean).join(' · '))}</div>`;
   if(ci>=0){const c=cs[ci],a=toMin(c.debut),b=toMin(c.fin),p=Math.round((nm-a)/(b-a)*100);
     return `<div class="card live" style="--c:${colorOf(c.code||c.titre)}" data-cday="${today}" data-ci="${ci}"><h2 style="margin:0">● En cours</h2><div class="when">fin dans ${duree(b-nm)}</div>${info(c)}<div class="bar" style="margin-top:12px"><i style="width:${p}%;background:var(--c)"></i></div><p class="m" style="color:var(--mute);font-size:13px;margin:6px 0 0">${esc(c.debut)} → ${esc(c.fin)}${ni>=0?` · ensuite ${esc(cs[ni].code||cs[ni].titre)} à ${esc(cs[ni].debut)}`:''}</p></div>`}
   if(ni>=0){const c=cs[ni],w=toMin(c.debut)-nm;
@@ -653,7 +656,7 @@ const openCours=(day,i)=>{
   $('#sheetc').style.setProperty('--c',colorOf(c.code||c.titre));
   $('#sheetc').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><span class="tag" style="background:transparent;border:1px solid var(--c);color:var(--c)">${esc(c.type||'Cours')}</span><button class="x" data-close aria-label="Fermer">×</button></div>
    <h3>${esc(c.titre)}</h3>${mod?`<p class="m" style="color:var(--mute);margin:0">${esc(mod[2])}</p>`:''}
-   <dl class="res" style="font-size:15px;margin-top:14px"><dt>Quand</dt><dd>${fmtD(day)} · ${esc(c.debut)} → ${esc(c.fin)} (${duree(toMin(c.fin)-toMin(c.debut))})</dd>${c.salle?`<dt>Salle</dt><dd>${esc(c.salle)}</dd>`:''}${c.prof?`<dt>Prof</dt><dd>${esc(c.prof)}</dd>`:''}${avgM!==null?`<dt>Ta moyenne</dt><dd class="${avgM>=10?'ok':'ko'}">${fx(avgM)} /20</dd>`:''}</dl>
+   <dl class="res" style="font-size:15px;margin-top:14px"><dt>Quand</dt><dd>${fmtD(day)} · ${esc(c.debut)} → ${esc(c.fin)} (${duree(toMin(c.fin)-toMin(c.debut))})</dd>${seanceTxt(c)?`<dt>Séance</dt><dd>${esc(seanceTxt(c))}</dd>`:''}${c.salle?`<dt>Salle</dt><dd>${esc(c.salle)}</dd>`:''}${c.prof?`<dt>Prof</dt><dd>${esc(c.prof)}</dd>`:''}${avgM!==null?`<dt>Ta moyenne</dt><dd class="${avgM>=10?'ok':'ko'}">${fx(avgM)} /20</dd>`:''}</dl>
    ${infosDu(day).filter(x=>!x.debut||x.debut===c.debut).map(i=>infoHtml(i,false)).join('')}
    ${dv.length?`<h2 style="margin:16px 0 4px;font-size:15px">À rendre dans cette matière</h2>`+dv.map(x=>`<div class="row"><span class="t">${esc(x.titre)}<div class="m">${fmtD(x.date)}</div></span><span class="tag ${x.type==='DS'?'ds':''}">J-${daysTo(x.date)}</span></div>`).join(''):''}
    <div class="acts"><button data-adddev>📌 Ajouter un devoir</button>${mod?'<button class="ghost" data-addnote>📝 Ajouter une note</button>':'<button class="ghost" data-close>Fermer</button>'}</div>`;
@@ -692,7 +695,7 @@ const timeline=(days,compact)=>{
   ${days.map(d=>{const cs=coursDu(d);return `<div class="tl-d" style="height:${H}px">${hours.map(h=>`<i style="top:${(h*60-T0)*K}px"></i>`).join('')}
    ${cs.map((c,ci)=>{const a=Math.max(T0,toMin(c.debut)),b=Math.min(T1,toMin(c.fin)),col=colorOf(c.code||c.titre),long=b-a>=75;
      const inf=infosDu(d).some(x=>x.debut===c.debut);
-     return `<div class="blk${inf?' inf':''}" data-cday="${d}" data-ci="${ci}" style="top:${(a-T0)*K}px;height:${(b-a)*K-3}px;left:${c._l/c._n*100}%;width:calc(${100/c._n}% - 4px);--c:${col}">${c.type&&!compact?`<em>${esc(c.type)}</em>`:''}<b>${esc(compact?(c.code||c.titre):c.titre)}</b><small>${esc(c.debut)}–${esc(c.fin)}</small>${c.salle&&(long||!compact)?`<small>${esc(c.salle)}</small>`:''}${c.prof&&long&&!compact?`<small>${esc(c.prof)}</small>`:''}</div>`}).join('')}
+     return `<div class="blk${inf?' inf':''}" data-cday="${d}" data-ci="${ci}" style="top:${(a-T0)*K}px;height:${(b-a)*K-3}px;left:${c._l/c._n*100}%;width:calc(${100/c._n}% - 4px);--c:${col}">${c.type&&!compact?`<em>${esc(c.type)}</em>`:''}<b>${esc(compact?(c.code||c.titre):c.titre)}</b><small>${esc(c.debut)}–${esc(c.fin)}${c.seances>1&&!compact?` · ${c.seance}/${c.seances}`:''}</small>${c.salle&&(long||!compact)?`<small>${esc(c.salle)}</small>`:''}${c.prof&&long&&!compact?`<small>${esc(c.prof)}</small>`:''}</div>`}).join('')}
    ${d===nIso&&nMin>T0&&nMin<T1?`<div class="now" style="top:${(nMin-T0)*K}px"></div>`:''}
    ${!cs.length&&!compact?'<p class="empty" style="position:absolute;top:40%;width:100%;text-align:center">Pas de cours 🎉</p>':''}</div>`}).join('')}</div>`;
 };
