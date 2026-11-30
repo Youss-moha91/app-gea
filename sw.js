@@ -4,8 +4,8 @@
 //  Il garde une copie des fichiers de l'app pour qu'elle s'ouvre
 //  même sans réseau.
 // ============================================================
-const CACHE = 'app-but-gea-v4'; // change ce nom pour forcer une remise à zéro du cache
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const CACHE = 'app-but-gea-v5'; // change ce nom pour forcer une remise à zéro du cache
+const SHELL = ['./', './index.html', './app.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 // 1) Installation : on range les fichiers de base dans le cache
 self.addEventListener('install', e => {
@@ -21,6 +21,10 @@ self.addEventListener('activate', e => {
       .then(() => self.clients.claim())
   );
 });
+
+// « no-cache » : on redemande TOUJOURS au serveur si le fichier a changé (réponse « 304 pas changé »
+// très légère sinon). Sans ça, le navigateur garde la page jusqu'à 10 min (cache de GitHub Pages).
+const frais = req => new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' });
 
 // Réseau avec une limite de temps : si le Wi-Fi rame, on n'attend pas indéfiniment
 const fetchTimeout = (req, ms) => Promise.race([
@@ -41,9 +45,19 @@ self.addEventListener('fetch', e => {
   // et si pas de réseau → la copie en cache.
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetchTimeout(req, 4000)
+      fetchTimeout(frais(req), 4000)
         .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); return res; })
         .catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
+
+  // Le CODE de l'app (app.js) : réseau d'abord aussi, pour qu'il soit toujours de la même version que la page
+  if (url.origin === self.location.origin && url.pathname.endsWith('/app.js')) {
+    e.respondWith(
+      fetchTimeout(frais(req), 4000)
+        .then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return res; })
+        .catch(() => caches.match(req))
     );
     return;
   }
