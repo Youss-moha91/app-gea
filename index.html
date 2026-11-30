@@ -12,6 +12,12 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="BUT GEA">
 <meta name="theme-color" content="#f4f0e6">
+<script>
+/* Thème : « auto » suit le réglage du téléphone/PC, sinon « clair » ou « sombre » (choix gardé sur CET appareil) */
+(function(){var c='auto';try{c=JSON.parse(localStorage.getItem('gea_theme'))||'auto'}catch(e){}
+ var s=c==='sombre'||(c==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
+ document.documentElement.dataset.theme=s?'dark':'light'})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -140,6 +146,37 @@ body.gate nav{display:none}body.gate .app{grid-template-columns:1fr}body.gate ma
 .tache.ok .coche{background:var(--pos);border-color:var(--pos);color:#fff}.tache.ok .t{color:var(--mute);text-decoration:line-through}.tache button{flex:none;padding:5px 14px;font-size:14px;min-height:0}
 .note{font-size:14px;color:var(--mute);border-left:2px solid var(--gold);padding-left:12px;margin:0 0 18px}
 details summary{font-family:var(--serif)!important;font-weight:600!important}
+/* ---------- MODE SOMBRE : même identité GEA (bleu nuit + or), lumière inversée ---------- */
+html[data-theme=dark]{color-scheme:dark;--bg:#10152a;--panel:#171f38;--panel2:#1e2745;--line:#2b3656;--ink:#ece7da;--mute:#9ba2b6;--acc:#c9a24a;--on:#141a30;--cy:#e2bd66;--gold:#c9a24a;--pos:#4fbf86;--bad:#ff6b74;--warn:#e8a23a}
+html[data-theme=dark] body{background:radial-gradient(1100px 520px at 90% -12%,#1f2a52 0,transparent 62%),var(--bg)}
+html[data-theme=dark] nav{background:#0b1020;border-right:1px solid #1d2540}
+html[data-theme=dark] .card,html[data-theme=dark] .tile{box-shadow:none}
+html[data-theme=dark] .tag{background:rgba(201,162,74,.16)}
+html[data-theme=dark] .tag.ds{background:rgba(255,107,116,.16)}
+html[data-theme=dark] .tag.cy{background:rgba(143,176,236,.14);color:#a9c2f0}
+html[data-theme=dark] input,html[data-theme=dark] select,html[data-theme=dark] textarea{background:#0f1428;border-color:var(--line)}
+html[data-theme=dark] button:hover{background:#d8b45e}
+html[data-theme=dark] button.ghost{border-color:var(--line)}
+html[data-theme=dark] button.ghost:hover,html[data-theme=dark] .chips button:hover{background:var(--panel2)}
+html[data-theme=dark] .chips button.on:hover{background:var(--acc)}
+html[data-theme=dark] button.x:hover{background:transparent}
+html[data-theme=dark] .flash{border-color:var(--line)}
+html[data-theme=dark] .flash.back{background:rgba(201,162,74,.08)}
+html[data-theme=dark] .tl-d i{border-top-color:#232c4a}
+html[data-theme=dark] .blk{background:color-mix(in srgb,var(--c) 20%,var(--panel));box-shadow:none}
+html[data-theme=dark] .dy.today{border-color:var(--gold)}
+html[data-theme=dark] .row.cur{background:rgba(201,162,74,.1)}
+html[data-theme=dark] .offline,html[data-theme=dark] .alerte{background:rgba(255,107,116,.14);color:#ffb0b6}
+html[data-theme=dark] .toast,html[data-theme=dark] .undo{background:#26305a;border-color:#3a4675}
+html[data-theme=dark] .note{border-left-color:var(--gold)}
+html[data-theme=dark] .bulle pre{background:#0f1428}
+html[data-theme=dark] .bulle code{background:rgba(255,255,255,.08)}
+html[data-theme=dark] .tache .coche{border-color:var(--line)}
+html[data-theme=dark] #nav a.dot::after{box-shadow:0 0 0 2px #0b1020}
+html[data-theme=dark] .modal{background:rgba(5,8,18,.85)}
+html[data-theme=dark] #evofig text{fill:var(--mute)}
+html[data-theme=dark] #evofig line[stroke="#e3dac6"]{stroke:var(--line)}
+html[data-theme=dark] .blk.inf::after{color:var(--on)}
 /* chiffres alignés (comme dans un tableau de comptes) seulement là où il y a des heures et des nombres */
 .time,.big,.pars,.live .when,.tile b,.dy b,.tl-h span,.res,.tbl,#pomotime{font-variant-numeric:tabular-nums}
 @media(max-width:760px){
@@ -373,6 +410,7 @@ const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearT
 const UES={G:'Moyenne générale'};
 // code interne, nom court, intitulé, coef, mots qui permettent de reconnaître la matière (titre ADE, module d'un devoir…)
 // L'ordre compte : la 1re matière qui correspond gagne (« Outils numériques de communication » avant « Communication »)
+const nomCourt=c=>(MODS.find(x=>x[0]===c)||[,c])[1];   // « FISCA » → « Fiscalité » (pour l'affichage)
 const nomComplet=(k,l)=>k===l?l:k+' · '+l;   // « Compta · Comptabilité », mais « Fiscalité » tout court
 const MODS=[
  ['COMPTA','Compta','Comptabilité',{G:1},/compta/],
@@ -581,12 +619,23 @@ V.moi=()=>{const p=profil();
   return `<h1>À propos de <b>moi</b></h1><p class="sub">Ton profil, ta connexion et tes réglages</p>
   <div class="card" style="margin-bottom:16px"><h2>Profil</h2><form class="f" data-f="profil"><input name="prenom" placeholder="Prénom" value="${esc(p.prenom)}"><input name="groupe" placeholder="Groupe (ex : GEA1-C)" value="${esc(p.groupe)}"><button>Enregistrer</button></form>
    <p class="m" style="color:var(--mute);font-size:13px;margin:0">Ton prénom et ton groupe s'affichent sur l'accueil.</p></div>
-  ${icalCard()}${annoncesCard()}<div style="margin-bottom:16px">${syncCard()}</div>
+  ${icalCard()}${apparenceCard()}${annoncesCard()}<div style="margin-bottom:16px">${syncCard()}</div>
   ${securiteCard()}
   ${trajetForm()}
   ${notifCard().replace('style="margin-top:16px"','style="margin-bottom:16px"')}
   <div class="card"><h2>L'app</h2><p class="m" style="color:var(--mute);margin:0">App BUT GEA · v1.0 (basée sur l'App BUT R&amp;T v1.7) · conçue et développée par Youssouf MOHAMED YACOB FARIZ avec l'aide de Claude.<br>Emploi du temps : ADE (lien iCal) · Transports : Île-de-France Mobilités (PRIM).</p></div>`;
 };
+/* ---------- Apparence : clair / sombre ---------- */
+const themeChoix=()=>S.get('theme','auto');
+const appliquerTheme=()=>{const c=themeChoix(),s=c==='sombre'||(c==='auto'&&typeof matchMedia!=='undefined'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme=s?'dark':'light';
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=s?'#10152a':'#f4f0e6'};   // couleur de la barre du navigateur
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(themeChoix()==='auto'){appliquerTheme();render()}})}catch(e){}
+appliquerTheme();
+const apparenceCard=()=>`<div class="card" style="margin-bottom:16px"><h2>Apparence</h2>
+   <div class="chips" style="width:max-content;max-width:100%">${[['auto','Auto'],['clair','Clair'],['sombre','Sombre']].map(([k,l])=>`<button class="${themeChoix()===k?'on':''}" data-theme="${k}">${l}</button>`).join('')}</div>
+   <p class="m" style="color:var(--mute);font-size:13px;margin:10px 0 0">« Auto » suit le réglage de ton téléphone ou de ton PC. Ce choix est gardé sur cet appareil.</p></div>`;
+
 /* ---------- Mon emploi du temps : le lien iCal (ADE) ---------- */
 const icalCard=()=>{const u=S.get('ical',''),n=Object.values(S.get('edtf',{})).reduce((a,w)=>a+(w.cours||[]).length,0),maj=S.get('edtMaj','');
   return `<div class="card" style="margin-bottom:16px"><h2>Mon emploi du temps 📅</h2>
@@ -615,7 +664,9 @@ const toMin=h=>{const [a,b]=String(h).split(':');return a*60+ +b};
 const addD=(iso,n)=>{const d=new Date(iso+'T12:00');d.setDate(d.getDate()+n);return isoDay(d)};
 const mondayOf=iso=>addD(iso,-((new Date(iso+'T12:00').getDay()+6)%7));
 const COLS=['#1f3a6e','#1f7a4d','#b5832a','#a8323b','#6b4c9a','#2b7a8c','#c0622f','#4f6b2d','#8a3f6e','#3d5a80']; // tons « encre » lisibles sur fond clair
-const colorOf=k=>{let h=0;for(const ch of String(k))h=(h*31+ch.charCodeAt(0))>>>0;return COLS[h%COLS.length]};
+const COLS_SOMBRE=['#8fb0ec','#5fcf95','#e2bd66','#ff8a8f','#b59cf0','#5fc6d8','#f2a06b','#a6cf6a','#e58fc4','#8ea6c8']; // mêmes teintes, plus claires
+const sombre=()=>document.documentElement.dataset.theme==='dark';
+const colorOf=k=>{let h=0;for(const ch of String(k))h=(h*31+ch.charCodeAt(0))>>>0;const P=sombre()?COLS_SOMBRE:COLS;return P[h%P.length]};
 const T0=8*60,T1=18*60+30,K=1.15; // la grille va de 8h à 18h30, 1,15 px par minute
 // Tous les cours d'une date : ceux de l'EDT (iCal) + ceux ajoutés à la main (répétés chaque semaine)
 const coursDu=iso=>{
@@ -809,7 +860,7 @@ const pomoView=()=>{
 };
 
 /* ---------- Évolution des notes + objectifs ---------- */
-const UE_COUL={G:'#1f3a6e'};
+const UE_COUL={get G(){return sombre()?'#e2bd66':'#1f3a6e'}};   // la courbe d'évolution change de couleur avec le thème
 // Date d'une note : celle enregistrée, sinon celle cachée dans son identifiant (uid = horodatage en base 36)
 const noteDate=n=>{if(n.date)return n.date;const t=parseInt(String(n.id||'').slice(0,-4),36);return t>1.5e12&&t<2.5e12?isoDay(new Date(t)):isoDay(new Date())};
 const objectifs=()=>({G:10,...S.get('objectifs',{})});
@@ -1167,7 +1218,7 @@ const planDuJour=()=>{
     if(qz)taches.push({t:`Refaire le quiz « ${qz.titre} »`,fait:qz.essais.some(e=>e.date===auj),go:`qz:${qz.id}`});
     else if(pdf)taches.push({t:'Générer un quiz sur ton cours',fait:false,go:`qp:${pdf.id}`});
     const min=sessions().filter(s=>s.date===auj&&(!m||s.mod===m)).reduce((a,s)=>a+s.min,0),cible=daysTo(x.date)<=3?50:25;
-    taches.push({t:`${cible} min de concentration${m?' sur '+m:''}${min?` (${min} min faites)`:''}`,fait:min>=cible,go:`pm:${m}`});
+    taches.push({t:`${cible} min de concentration${m?' sur '+nomCourt(m):''}${min?` (${min} min faites)`:''}`,fait:min>=cible,go:`pm:${m}`});
     if(daysTo(x.date)<=3&&pdf)taches.push({t:'Poser tes questions au Prof IA',fait:false,go:`pr:${pdf.id}`});
     return {ds:x,m,taches}})};
 const planCard=()=>{const p=planDuJour();if(!p.length)return '';
@@ -1175,7 +1226,7 @@ const planCard=()=>{const p=planDuJour();if(!p.length)return '';
   const quand=n=>n===0?'aujourd\'hui':n===1?'demain':`dans ${n} jours`;
   return `<div class="card plan" style="margin-bottom:16px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2 style="margin:0">📅 Ton plan du jour</h2><b style="font-family:var(--mono);color:${faits===tout.length?'var(--acc)':'var(--mute)'}">${faits}/${tout.length}</b></div>
    <div class="bar" style="margin:10px 0 4px"><i style="width:${tout.length?faits/tout.length*100:0}%"></i></div>
-   ${p.map(x=>`<p class="m" style="margin:14px 0 6px;color:${daysTo(x.ds.date)<=3?'var(--warn)':'var(--cy)'}">${esc(x.ds.titre||'DS')}${x.m?' · '+esc(x.m):''} — ${quand(daysTo(x.ds.date))}</p>
+   ${p.map(x=>`<p class="m" style="margin:14px 0 6px;color:${daysTo(x.ds.date)<=3?'var(--warn)':'var(--cy)'}">${esc(x.ds.titre||'DS')}${x.m&&!norm(x.ds.titre||'').includes(norm(nomCourt(x.m)))?' · '+esc(nomCourt(x.m)):''} — ${quand(daysTo(x.ds.date))}</p>
      ${x.taches.map(t=>`<div class="tache ${t.fait?'ok':''}"><span class="coche">${t.fait?'✓':''}</span><span class="t">${esc(t.t)}</span>${t.fait?'':`<button class="ghost" data-plan="${esc(t.go)}">Go</button>`}</div>`).join('')}`).join('')}
    ${faits===tout.length?'<p class="m" style="margin:12px 0 0;color:var(--acc)">Tout est fait pour aujourd\'hui, bravo 🔥</p>':''}</div>`};
 
@@ -1351,6 +1402,7 @@ document.addEventListener('click',async e=>{
   if(t.dataset.logout!==undefined){await syncNow();await sb.auth.signOut();sbUser=null;isAdmin=null;adm=null;await viderLocal();S.raw('_uid',null);buildNav();location.hash='';syncMsg='';toast('Déconnecté');return render()}
   if(t.dataset.sync!==undefined){if(!S.get('ical','')){location.hash='#moi';return toast('Ajoute d\'abord ton lien iCal')}return loadEdt(true)}
   if(t.dataset.unical!==undefined){if(confirm('Retirer ton lien d\'emploi du temps de l\'app ?')){S.set('ical','');S.raw('edtf',{});S.raw('edtMaj',null);render()}return}
+  if(t.dataset.theme){S.raw('theme',t.dataset.theme);appliquerTheme();return render()}
   if(t.dataset.mode){edtMode=t.dataset.mode;return render()}
   if(t.dataset.day){edtDay=t.dataset.day;edtMode='jour';return render()}
   if(t.dataset.shift){edtDay=addD(edtDay||firstDay(),+t.dataset.shift);return render()}
